@@ -1,0 +1,76 @@
+{
+    "workbench.iconTheme": "material-icon-theme",
+    "editor.fontSize": 17,
+    "C_Cpp.intelliSenseEngine": "disabled",
+    "chat.disableAIFeatures": true,
+    "explorer.confirmDelete": false,
+    "material-icon-theme.folders.theme": "specific",
+    "material-icon-theme.folders.color": "#fdd835",
+    "material-icon-theme.activeIconPack": "angular",
+    "material-icon-theme.hidesExplorerArrows": false,
+    "files.autoSave": "afterDelay",
+    "editor.mouseWheelZoom": true,
+    "[cpp]": {
+        "editor.defaultFormatter": "llvm-vs-code-extensions.vscode-clangd"
+    },
+    "editor.formatOnSave": true,
+    "[c]": {
+        "editor.defaultFormatter": "llvm-vs-code-extensions.vscode-clangd",
+        "editor.wordBasedSuggestions": "off",
+        "editor.semanticHighlighting.enabled": true,
+        "editor.stickyScroll.defaultModel": "foldingProviderModel",
+        "editor.suggest.insertMode": "replace"
+    },
+    "clangd.path": "/usr/bin/clangd",
+    "clangd.arguments": [
+        "--log=verbose",
+        "--pretty",
+        "--background-index",
+        "--completion-style=detailed",
+        "--header-insertion=iwyu"
+    ],
+    "git.ignoreRebaseWarning": true,
+    "idf.hasWalkthroughBeenShown": true,
+    "idf.gitPathWin": "C:\\Users\\igor\\.espressif\\tools\\idf-git\\2.39.2\\cmd\\git.exe",
+    "idf.pythonInstallPath": "/usr/bin/python3",
+    "idf.espIdfPathWin": "C:\\Users\\igor\\esp\\v5.5.1\\esp-idf",
+    "idf.toolsPathWin": "C:\\Users\\igor\\.espressif",
+    "idf.espIdfPath": "/home/igor/esp/v5.5.1/esp-idf",
+    "idf.toolsPath": "/home/igor/.espressif",
+    "idf.gitPath": "git",
+    "terminal.integrated.enableMultiLinePasteWarning": "never",
+    "json.schemaDownload.trustedDomains": {
+        "https://schemastore.azurewebsites.net/": true,
+        "https://raw.githubusercontent.com/": true,
+        "https://www.schemastore.org/": true,
+        "https://json.schemastore.org/": true,
+        "https://json-schema.org/": true,
+        "https://schema.management.azure.com": true
+    },
+    "terminal.integrated.profiles.linux": {
+        "bash": {
+            "path": "bash",
+            "icon": "terminal-bash"
+        },
+        "zsh": {
+            "path": "/usr/bin/zsh"
+        },
+        "fish": {
+            "path": "fish"
+        },
+        "tmux": {
+            "path": "tmux",
+            "icon": "terminal-tmux"
+        },
+        "pwsh": {
+            "path": "pwsh",
+            "icon": "terminal-powershell"
+        }
+    },
+    "terminal.integrated.defaultProfile.linux": "zsh",
+    "editor.fontFamily": "'Hack Nerd Font Mono', monospace",
+    "todo-tree.ripgrep.ripgrep": "/usr/bin/rg",
+    "workbench.colorTheme": "Dark Modern",
+    "editor.wordWrap": "on",
+    "editor.wordWrapIndicator": true
+}
