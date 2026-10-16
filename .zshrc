@@ -13,8 +13,8 @@ setopt HIST_IGNORE_SPACE
 # KEYBDINDS
 # ==============================================================================
 
-bindkey "^[[1;5D" backward-word
-bindkey "^[[1;5C" forward-word
+bindkey "^[[1;5D" emacs-backward-word
+bindkey "^[[1;5C" emacs-forward-word
 
 # ==============================================================================
 # ALIASES
@@ -56,4 +56,3 @@ source /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
 #  STARSHIP
 # ==============================================================================
 eval "$(starship init zsh)"
-alias config='/usr/bin/git --git-dir=/home/igor/.cfg/ --work-tree=/home/igor'
