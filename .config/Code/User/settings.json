@@ -4,7 +4,7 @@
     "editor.formatOnSave": true,
     "files.autoSave": "onFocusChange",
     "security.workspace.trust.untrustedFiles": "open",
-    "editor.fontSize": 16,
+    "editor.fontSize": 17,
     "editor.stickyScroll.maxLineCount": 8,
     "editor.foldingStrategy": "indentation",
     "claudeCode.preferredLocation": "panel",
@@ -23,14 +23,26 @@
     "editor.unicodeHighlight.nonBasicASCII": false,
     "editor.minimap.autohide": "mouseover",
     "explorer.confirmDragAndDrop": false,
+    "dotfiles.repository": "ssh://gitea@gitea.ebs.ink:2122/i.baran/dotfiles.git",
+    "dotfiles.installCommand": "install.sh",
     "dev.containers.defaultExtensions": [
         "llvm-vs-code-extensions.vscode-clangd",
         "usernamehw.errorlens",
         "mechatroner.rainbow-csv",
         "ms-vscode.cmake-tools",
-        "twxs.cmake",
         "anthropic.claude-code",
         "openai.chatgpt",
         "ruigoncalves.vscode-tcp-client"
-    ]
+    ],
+    "claudeCode.hideOnboarding": true,
+    "dev.containers.defaultFeatures": {},
+    "workbench.editor.enablePreview": false,
+    "git.openRepositoryInParentFolders": "never",
+    "git.autoRepositoryDetection": "openEditors",
+    "git.detectSubmodules": false,
+    "scm.alwaysShowRepositories": true,
+    "scm.repositories.visible": 6,
+    "scm.repositories.selectionMode": "single",
+    "claudeCode.focusView": true,
+    "workbench.startupEditor": "none"
 }

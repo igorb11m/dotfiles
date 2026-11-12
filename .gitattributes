@@ -1,0 +1,2 @@
+# Scripts must stay LF even when cloned on Windows (otherwise: "bash\r: No such file").
+* text=auto eol=lf

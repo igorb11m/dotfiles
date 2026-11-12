@@ -1,3 +1,6 @@
+# Big trees (yocto) + bind mounts: git status can exceed the 500 ms default.
+command_timeout = 1000
+
 format = """
 [](#9A348E)\
 $os\
