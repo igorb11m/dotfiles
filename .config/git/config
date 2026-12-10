@@ -1,6 +1,0 @@
-# Shared git settings (~/.config/git/config). Identity and credential helper stay in
-# ~/.gitconfig - Dev Containers copies that one from the host.
-[init]
-	defaultBranch = main
-[fetch]
-	prune = true

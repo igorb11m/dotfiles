@@ -1,7 +1,30 @@
 # ==============================================================================
-# ENV + ALIASES (shared with bash)
+# ENV + ALIASES
 # ==============================================================================
-[ -f ~/.config/shell/common.sh ] && source ~/.config/shell/common.sh
+case ":$PATH:" in
+    *":$HOME/.local/bin:"*) ;;
+    *) export PATH="$HOME/.local/bin:$PATH" ;;
+esac
+
+[ -n "${LANG:-}" ] || export LANG=C.UTF-8
+
+if command -v eza >/dev/null 2>&1; then
+    alias ls='eza --icons --group-directories-first'
+    alias ll='eza -l --icons --group-directories-first -g'
+    alias la='eza -la --icons --group-directories-first -g'
+else
+    alias ls='ls --color=auto --group-directories-first'
+    alias ll='ls -lh'
+    alias la='ls -lah'
+fi
+
+if command -v batcat >/dev/null 2>&1; then
+    alias cat='batcat'
+elif command -v bat >/dev/null 2>&1; then
+    alias cat='bat'
+fi
+
+alias grep='grep --color=auto'
 
 # ==============================================================================
 # HISTORY
@@ -17,8 +40,6 @@ setopt HIST_IGNORE_SPACE
 # ==============================================================================
 # KEYBINDS
 # ==============================================================================
-# Force emacs keymap - zsh silently switches to vi mode when $EDITOR/$VISUAL
-# contains "vi" (common in container images).
 bindkey -e
 
 bindkey "^[[1;5D" emacs-backward-word   # Ctrl+Left
@@ -30,8 +51,6 @@ bindkey "^[[3~"   delete-char           # Delete
 # ==============================================================================
 # AUTOCOMPLETE MENU
 # ==============================================================================
-# -i: skip "insecure directories" prompt (root-owned dirs in containers would
-# otherwise block the shell on a y/n question).
 _zcache="${XDG_CACHE_HOME:-$HOME/.cache}/zsh"
 [[ -d $_zcache ]] || mkdir -p "$_zcache"
 autoload -Uz compinit
@@ -63,12 +82,13 @@ _source_first \
     ~/.local/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
 
 # CTRL + R SEARCH (fzf >= 0.48 ships its own integration, older ones use files)
-if command -v fzf >/dev/null && fzf --zsh >/dev/null 2>&1; then
-    source <(fzf --zsh)
+if command -v fzf >/dev/null && _fzf_init="$(fzf --zsh 2>/dev/null)"; then
+    eval "$_fzf_init"
 else
     _source_first /usr/share/doc/fzf/examples/key-bindings.zsh /usr/share/fzf/key-bindings.zsh
-    _source_first /usr/share/doc/fzf/examples/completion.zsh   /usr/share/fzf/completion.zsh
+    _source_first /usr/share/doc/fzf/examples/completion.zsh /usr/share/fzf/completion.zsh
 fi
+unset _fzf_init
 
 # SYNTAX HIGHLIGHTING - RED WRONG, GREEN OK
 # MUST REMAIN LAST PLUGIN
@@ -82,4 +102,6 @@ unfunction _source_first
 # ==============================================================================
 #  STARSHIP
 # ==============================================================================
-command -v starship >/dev/null && eval "$(starship init zsh)"
+if command -v starship >/dev/null; then
+    eval "$(starship init zsh)"
+fi

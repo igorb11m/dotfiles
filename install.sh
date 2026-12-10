@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
-# Dotfiles installer - WSL host and dev containers (VS Code "dotfiles.installCommand").
+# Zsh and Starship installer for hosts and Dev Containers.
+#   ./install.sh            links config and installs missing tools in containers
+#   ./install.sh --tools    links config and installs missing shell tools and Zsh plugins
+#   ./install.sh --no-tools links .zshrc and starship.toml only
 #
-#   ./install.sh            links only on host; links + tools inside a container
-#   ./install.sh --tools    also install tools (zsh, starship, eza, bat, fzf, plugins)
-#   ./install.sh --no-tools links only
-#
-# Idempotent. An optional step that fails never aborts the rest and never fails
-# container creation.
+# Failed tool installs are reported without blocking container creation.
 set -uo pipefail
 
 DOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -29,40 +27,42 @@ esac
 # ------------------------------------------------------------------------------
 # Links
 # ------------------------------------------------------------------------------
-link() {  # link <file in repo> <target in $HOME>
-    local src="$DOT/$1" dst="$HOME/$2"
-    if [ ! -e "$src" ]; then
-        log "pomijam $1 (brak w repo)"
-        return 0
+link_config() {
+    local src="$DOT/$1" dst="$HOME/$1" backup
+    if [ ! -f "$src" ]; then
+        log "Missing config in the repo: $1"
+        return 1
     fi
-    mkdir -p "$(dirname "$dst")"
-    # Image may ship its own file (e.g. .zshrc) - keep a backup instead of clobbering it.
+    mkdir -p "$(dirname "$dst")" || return 1
+    # An image may ship its own .zshrc. Preserve it before linking ours.
     if [ -e "$dst" ] && [ ! -L "$dst" ]; then
-        mv "$dst" "$dst.bak.$(date +%Y%m%d%H%M%S)" && log "backup: ~/$2 -> ~/$2.bak.*"
+        if [ ! -f "$dst" ]; then
+            log "Expected a file at $dst"
+            return 1
+        fi
+        backup="$(mktemp "$dst.bak.XXXXXXXX")" || return 1
+        mv "$dst" "$backup" || return 1
+        log "Backed up $dst to $backup"
     fi
-    ln -sfn "$src" "$dst" && log "ok: ~/$2"
+    ln -sfn "$src" "$dst" && log "Linked ~/$1"
 }
 
-link .zshrc                   .zshrc
-link .config/starship.toml    .config/starship.toml
-link .config/shell/common.sh  .config/shell/common.sh
-link .config/shell/bash.sh    .config/shell/bash.sh
-# Git: XDG file, NOT ~/.gitconfig. Dev Containers runs dotfiles BEFORE copying the
-# host ~/.gitconfig and skips the copy if the file already exists; it also writes
-# its credential.helper there with --global (would land in this repo via symlink).
-link .config/git/config       .config/git/config
+link_config .zshrc || exit 1
+link_config .config/starship.toml || exit 1
 
 # ------------------------------------------------------------------------------
 # Tools
 # ------------------------------------------------------------------------------
+export PATH="$BIN:$PATH"
+
 if [ "$TOOLS" != 1 ]; then
-    for t in zsh starship eza fzf; do have "$t" || log "brak: $t (uruchom ./install.sh --tools)"; done
-    log "Dotfiles zainstalowane (bez narzedzi)."
+    for t in zsh starship eza fzf; do have "$t" || log "Missing $t. Run ./install.sh --tools to install it."; done
+    have bat || have batcat || log "Missing bat. Run ./install.sh --tools to install it."
+    log "Installed the Zsh and Starship configuration."
     exit 0
 fi
 
 mkdir -p "$BIN"
-export PATH="$BIN:$PATH"
 
 if [ "$(id -u)" -eq 0 ]; then
     SUDO="";        ROOT=1
@@ -70,7 +70,7 @@ elif have sudo && sudo -n true 2>/dev/null; then
     SUDO="sudo -n"; ROOT=1
 else
     SUDO="";        ROOT=0
-    log "brak root/sudo bez hasla - pakiety systemowe pominiete, tylko instalacja do ~/.local"
+    log "System packages require root or passwordless sudo. Trying user-local installs where available."
 fi
 
 PM_READY=0
@@ -82,7 +82,7 @@ pkg_install() {  # pkg_install <pkg>... - each package separately, missing ones 
         case $pm in
             apt) $SUDO env DEBIAN_FRONTEND=noninteractive timeout 180 apt-get update -qq >/dev/null 2>&1 ;;
             apk) $SUDO timeout 180 apk update -q >/dev/null 2>&1 ;;
-        esac || log "$pm: update nieudany (offline?)"
+        esac || log "$pm: failed to update package lists"
         PM_READY=1
     fi
     for p in "$@"; do
@@ -92,7 +92,7 @@ pkg_install() {  # pkg_install <pkg>... - each package separately, missing ones 
                      apt-get install -y -qq --no-install-recommends "$p" >/dev/null 2>&1 ;;
             dnf) $SUDO timeout 300 dnf install -y -q "$p" >/dev/null 2>&1 ;;
             apk) $SUDO timeout 300 apk add -q "$p" >/dev/null 2>&1 ;;
-        esac && log "$pm: $p" || log "$pm: $p niedostepny"
+        esac && log "$pm: installed $p" || log "$pm: failed to install $p"
     done
 }
 
@@ -102,42 +102,49 @@ fetch() {  # fetch <url> <output file>
     else return 1; fi
 }
 
-TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
-
 missing=()
-for p in zsh fzf bat eza zsh-autosuggestions zsh-syntax-highlighting; do
-    case $p in
-        bat) have bat || have batcat || missing+=(bat) ;;
-        zsh-*) [ -d "/usr/share/$p" ] || [ -d "/usr/share/zsh/plugins/$p" ] || missing+=("$p") ;;
-        *)   have "$p" || missing+=("$p") ;;
-    esac
+for p in zsh fzf eza; do
+    have "$p" || missing+=("$p")
+done
+have bat || have batcat || missing+=(bat)
+for p in zsh-autosuggestions zsh-syntax-highlighting; do
+    [ -d "/usr/share/$p" ] || [ -d "/usr/share/zsh/plugins/$p" ] || [ -d "$PLUGINS/$p" ] || missing+=("$p")
 done
 [ "${#missing[@]}" -gt 0 ] && pkg_install "${missing[@]}"
 
-# starship - not packaged on older Ubuntu; official installer into ~/.local/bin
-if ! have starship; then
-    if fetch https://starship.rs/install.sh "$TMP/starship.sh" \
-        && sh "$TMP/starship.sh" -y -b "$BIN" >/dev/null 2>&1 && [ -x "$BIN/starship" ]; then
-        log "starship -> ~/.local/bin"
-    else
-        log "starship: instalacja nieudana"
+TMP=
+if ! have starship || ! have eza; then
+    if TMP="$(mktemp -d)"; then
+        trap 'rm -rf "$TMP"' EXIT
     fi
 fi
 
-# eza - not packaged on Ubuntu 22.04; static release binary
+# Use the official Starship installer for the user-local install.
+if ! have starship; then
+    if [ -n "$TMP" ] \
+        && fetch https://starship.rs/install.sh "$TMP/starship.sh" \
+        && sh "$TMP/starship.sh" -y -b "$BIN" >/dev/null 2>&1 \
+        && [ -x "$BIN/starship" ]; then
+        log "starship -> ~/.local/bin"
+    else
+        log "Failed to install Starship."
+    fi
+fi
+
+# eza - not packaged on Ubuntu 22.04; release binary fallback
 if ! have eza; then
     case "$(uname -m)" in
         x86_64)        eza_asset=eza_x86_64-unknown-linux-musl.tar.gz ;;
         aarch64|arm64) eza_asset=eza_aarch64-unknown-linux-gnu.tar.gz ;;
         *)             eza_asset= ;;
     esac
-    if [ -n "$eza_asset" ] \
+    if [ -n "$TMP" ] && [ -n "$eza_asset" ] \
         && fetch "https://github.com/eza-community/eza/releases/latest/download/$eza_asset" "$TMP/eza.tgz" \
-        && tar -xzf "$TMP/eza.tgz" -C "$TMP" && install -m 755 "$(find "$TMP" -type f -name eza | head -n1)" "$BIN/eza"; then
+        && tar -xzf "$TMP/eza.tgz" -C "$TMP" \
+        && install -m 755 "$(find "$TMP" -type f -name eza | head -n1)" "$BIN/eza"; then
         log "eza -> ~/.local/bin"
     else
-        log "eza: instalacja nieudana (bedzie zwykle ls)"
+        log "Failed to install eza. Zsh will use ls."
     fi
 fi
 
@@ -147,7 +154,7 @@ if ! have fzf && have git; then
         && "$HOME/.fzf/install" --bin >/dev/null 2>&1; then
         ln -sfn "$HOME/.fzf/bin/fzf" "$BIN/fzf" && log "fzf -> ~/.local/bin"
     else
-        log "fzf: instalacja nieudana"
+        log "Failed to install fzf."
     fi
 fi
 
@@ -155,26 +162,10 @@ fi
 for p in zsh-autosuggestions zsh-syntax-highlighting; do
     [ -d "/usr/share/$p" ] || [ -d "/usr/share/zsh/plugins/$p" ] || [ -d "$PLUGINS/$p" ] && continue
     have git && timeout 120 git clone -q --depth 1 "https://github.com/zsh-users/$p" "$PLUGINS/$p" 2>/dev/null \
-        && log "$p -> ~/.local/share/zsh/plugins" || log "$p: instalacja nieudana"
+        && log "$p -> ~/.local/share/zsh/plugins" || log "Failed to install $p."
 done
 
-# zsh as login shell (for `docker exec`, ssh, tmux; VS Code uses its own profile)
-if have zsh && [ "$ROOT" = 1 ]; then
-    zsh_path="$(command -v zsh)"
-    me="$(id -un)"
-    if [ "$(getent passwd "$me" | cut -d: -f7)" != "$zsh_path" ]; then
-        $SUDO chsh -s "$zsh_path" "$me" >/dev/null 2>&1 \
-            || $SUDO usermod -s "$zsh_path" "$me" >/dev/null 2>&1 \
-            && log "login shell: $zsh_path"
-    fi
-fi
-
-# bash fallback - prompt + aliases also when zsh could not be installed
-if ! grep -qF '# dotfiles-hook' "$HOME/.bashrc" 2>/dev/null; then
-    printf '\n# dotfiles-hook\n[ -f "$HOME/.config/shell/bash.sh" ] && . "$HOME/.config/shell/bash.sh"\n' >> "$HOME/.bashrc"
-    log "ok: hook w ~/.bashrc"
-fi
-
-for t in zsh starship eza fzf; do have "$t" || log "UWAGA: nadal brak $t"; done
-log "Dotfiles zainstalowane."
+for t in zsh starship eza fzf; do have "$t" || log "Warning: $t is still missing."; done
+have bat || have batcat || log "Warning: bat is still missing."
+log "Installed the Zsh and Starship configuration."
 exit 0
