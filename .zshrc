@@ -26,6 +26,40 @@ fi
 
 alias grep='grep --color=auto'
 
+# List and optionally delete Git repositories directly under the current directory.
+prune-repos() {
+    emulate -L zsh
+
+    local repo remotes answer result=0
+    local -a repositories=()
+    for repo in ./*(ND/); do
+        [[ -d "$repo/.git" && ! -L "$repo/.git" ]] || continue
+        remotes=$(command git --git-dir "$repo/.git" remote) || continue
+        [[ -z "$remotes" ]] && repositories+=("$repo")
+    done
+
+    if (( ${#repositories} == 0 )); then
+        return 0
+    fi
+
+    print -r -- 'Git repositories without remotes'
+    printf '  %q\n' "${repositories[@]}"
+    read -r 'answer?Delete listed repositories? [y/n] ' </dev/tty || return 1
+    [[ "$answer" == [yY] ]] || return 0
+
+    for repo in "${repositories[@]}"; do
+        if [[ ! -L "$repo" && -d "$repo/.git" && ! -L "$repo/.git" ]] \
+            && remotes=$(command git --git-dir "$repo/.git" remote) \
+            && [[ -z "$remotes" ]]; then
+            command rm -rf -- "$repo" || result=1
+        else
+            printf 'Skipped %q because it could no longer be verified as a repository without remotes.\n' "$repo"
+            result=1
+        fi
+    done
+    return "$result"
+}
+
 # ==============================================================================
 # HISTORY
 # ==============================================================================
