@@ -56,7 +56,7 @@ link_config .config/starship.toml || exit 1
 export PATH="$BIN:$PATH"
 
 if [ "$TOOLS" != 1 ]; then
-    for t in zsh starship eza fzf; do have "$t" || log "Missing $t. Run ./install.sh --tools to install it."; done
+    for t in zsh starship eza fzf carapace; do have "$t" || log "Missing $t. Run ./install.sh --tools to install it."; done
     have bat || have batcat || log "Missing bat. Run ./install.sh --tools to install it."
     log "Installed the Zsh and Starship configuration."
     exit 0
@@ -113,7 +113,7 @@ done
 [ "${#missing[@]}" -gt 0 ] && pkg_install "${missing[@]}"
 
 TMP=
-if ! have starship || ! have eza; then
+if ! have starship || ! have eza || ! have carapace; then
     if TMP="$(mktemp -d)"; then
         trap 'rm -rf "$TMP"' EXIT
     fi
@@ -148,6 +148,29 @@ if ! have eza; then
     fi
 fi
 
+# Install the pinned Carapace release into ~/.local/bin.
+if ! have carapace; then
+    carapace_version=1.8.6
+    case "$(uname -sm)" in
+        "Linux x86_64")                carapace_arch=amd64 ;;
+        "Linux aarch64"|"Linux arm64") carapace_arch=arm64 ;;
+        "Linux i386"|"Linux i686")     carapace_arch=386 ;;
+        *)                             carapace_arch= ;;
+    esac
+    carapace_release="https://github.com/carapace-sh/carapace-bin/releases/download/v$carapace_version"
+    carapace_asset="carapace-bin_${carapace_version}_linux_$carapace_arch.tar.gz"
+    if [ -z "$carapace_arch" ]; then
+        log "No Carapace release archive for $(uname -sm)."
+    elif [ -n "$TMP" ] \
+        && fetch "$carapace_release/$carapace_asset" "$TMP/carapace.tgz" \
+        && tar -xzf "$TMP/carapace.tgz" -C "$TMP" carapace \
+        && install -m 755 "$TMP/carapace" "$BIN/carapace"; then
+        log "carapace -> ~/.local/bin"
+    else
+        log "Failed to install Carapace."
+    fi
+fi
+
 # fzf - fallback without package manager
 if ! have fzf && have git; then
     if timeout 120 git clone -q --depth 1 https://github.com/junegunn/fzf "$HOME/.fzf" 2>/dev/null \
@@ -165,7 +188,7 @@ for p in zsh-autosuggestions zsh-syntax-highlighting; do
         && log "$p -> ~/.local/share/zsh/plugins" || log "Failed to install $p."
 done
 
-for t in zsh starship eza fzf; do have "$t" || log "Warning: $t is still missing."; done
+for t in zsh starship eza fzf carapace; do have "$t" || log "Warning: $t is still missing."; done
 have bat || have batcat || log "Warning: bat is still missing."
 log "Installed the Zsh and Starship configuration."
 exit 0
